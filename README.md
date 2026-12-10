@@ -86,3 +86,22 @@ TODO: add reconstructed images for ref, cs, chi and cs_chi.
 - Fat is given the same susceptibility as other soft tissue.
 - Downsampling to coarse resolution is nearest-neighbour, which can alias the field map.
 - The cavity geometry is a simple ellipsoid, not a real sinus.
+
+## Local web UI
+`engine_ui.py` is a small local web app (Python standard library plus numpy and
+matplotlib) that runs `real_phantom.py` from a form instead of the command line.
+
+    python engine_ui.py        # then open http://localhost:8000
+
+- Preset buttons for `ref`, `cs`, `chi`, `cs_chi` and `chi_cav`, with editable
+  resolution, slice, B0, fat shift, susceptibility and cavity options.
+- Build only, simulate, reconstruct, or both. Several simulations can run in parallel.
+- Live job log with a Stop button, and an indicator for the recon server on port 9002.
+- A gallery of finished cases, and a "Compare all against ref" button that writes
+  `compare.png` and prints each case's relative difference from `ref`.
+
+It runs on your own machine and starts the same commands described above, so the
+same assumptions and caveats apply. Logs are written to `logs/`.
+
+A step-by-step guide to the UI, with the form fields, buttons, job states and
+troubleshooting, is in [docs/USING_THE_UI.md](docs/USING_THE_UI.md).
