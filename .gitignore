@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+data/
+study_real/
+logs/
+*.h5
+*.mnc
+*.mnc.gz
+*.nii
+*.nii.gz
+*.npy
