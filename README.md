@@ -1,5 +1,11 @@
 # Chemical shift and susceptibility effects in 7 T spiral MRI (JEMRIS + BrainWeb)
 
+> **Status: work in progress.** The pipeline runs end to end for the baseline case.
+> The off-resonance cases (chemical shift, susceptibility) are still being simulated,
+> and the off-resonance unit and sign convention have not been validated yet.
+> Treat any results here as provisional.
+
+
 A simulation framework for studying how two off-resonance sources degrade spiral-out
 gradient-echo images at 7 T: fat chemical shift and susceptibility-induced field
 inhomogeneity. A realistic head phantom is built from the BrainWeb discrete anatomical
