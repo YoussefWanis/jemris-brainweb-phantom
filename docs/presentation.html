@@ -460,26 +460,16 @@ function SlideBody({ slide }) {
   ));
 }
 
-function formatTime(sec) {
-  const neg = sec < 0; const s = Math.abs(Math.floor(sec));
-  const m = Math.floor(s / 60), r = s % 60;
-  return `${neg ? "−" : ""}${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}`;
-}
-
 function App() {
   const isPresenter = new URLSearchParams(window.location.search).get("presenter") === "1";
   const [idx, setIdx] = useState(() => Number(localStorage.getItem("mri_deck_idx") || 0));
   const [showNotes, setShowNotes] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [slideSec, setSlideSec] = useState(0);
-  const [running, setRunning] = useState(true);
   const chanRef = useRef(null);
 
   const go = (next) => {
     const clamped = Math.max(0, Math.min(SLIDES.length - 1, next));
     setIdx(clamped);
-    setSlideSec(0);
     localStorage.setItem("mri_deck_idx", String(clamped));
     if (chanRef.current) chanRef.current.postMessage({ type: "slide", idx: clamped });
   };
@@ -490,11 +480,11 @@ function App() {
       bc = new BroadcastChannel("mri_deck_sync");
       chanRef.current = bc;
       bc.onmessage = (ev) => {
-        if (ev.data && ev.data.type === "slide") { setIdx(ev.data.idx); setSlideSec(0); }
+        if (ev.data && ev.data.type === "slide") { setIdx(ev.data.idx); }
       };
     } catch (err) {}
     const onStorage = (ev) => {
-      if (ev.key === "mri_deck_idx" && ev.newValue !== null) { setIdx(Number(ev.newValue)); setSlideSec(0); }
+      if (ev.key === "mri_deck_idx" && ev.newValue !== null) { setIdx(Number(ev.newValue)); }
     };
     window.addEventListener("storage", onStorage);
     return () => { window.removeEventListener("storage", onStorage); if (bc) bc.close(); };
@@ -518,16 +508,8 @@ function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [idx]);
 
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => { setElapsed(s => s + 1); setSlideSec(s => s + 1); }, 1000);
-    return () => clearInterval(t);
-  }, [running]);
-
   const slide = SLIDES[idx];
   const nextSlide = SLIDES[Math.min(SLIDES.length - 1, idx + 1)];
-  const remTotal = 20 * 60 - elapsed;
-  const slideBudgetSec = Math.round(slide.timeMin * 60);
 
   if (isPresenter) {
     return e("div", { className:"pres-root" },
@@ -537,10 +519,7 @@ function App() {
           e("strong", { style:{ color:"#fff" } }, `Slide ${idx+1} / ${SLIDES.length}: ${slide.title}`)
         ),
         e("div", { style:{ display:"flex", gap:10, alignItems:"center" } },
-          e("span", { style:{ fontFamily:"monospace", fontSize:"1.05rem", fontWeight:800, color: remTotal < 120 ? "#f87171" : "#6ee7b7" } }, `20m Left: ${formatTime(remTotal)}`),
-          e("span", { style:{ fontFamily:"monospace", fontSize:"0.95rem", color: slideSec > slideBudgetSec ? "#f59e0b" : "#93c5fd" } }, `Slide: ${formatTime(slideSec)} / ${formatTime(slideBudgetSec)}`),
-          e("button", { className:"btn", onClick:() => setRunning(r => !r) }, running ? "Pause" : "Resume"),
-          e("button", { className:"btn", onClick:() => { setElapsed(0); setSlideSec(0); } }, "Reset Timer")
+          e("span", { style:{ color:"var(--muted)" } }, `Suggested pace: ${slide.timeMin} min`)
         )
       ),
       e("div", { className:"pres-main" },
@@ -596,7 +575,6 @@ function App() {
     e("div", { className:"footer" },
       e("span", null, "7 T Spiral-Out GRE Off-Resonance Physics · Use ← / → arrows (F: Fullscreen, P: Dual-Screen Presenter)"),
       e("div", { style:{ display:"flex", gap:8, alignItems:"center" } },
-        e("span", { style:{ fontFamily:"monospace", marginRight:8 } }, `Timer: ${formatTime(remTotal)}`),
         e("button", { className:"btn", onClick:() => go(idx - 1), disabled: idx===0 }, "← Prev"),
         e("button", { className:"btn primary", onClick:() => go(idx + 1), disabled: idx===SLIDES.length-1 }, "Next →")
       )
