@@ -1,10 +1,10 @@
 # Chemical Shift and Susceptibility Effects in 7 T Spiral-Out MRI (JEMRIS + BrainWeb + BART)
 
-> **Live Interactive Physics Report (with figures & tables):**
-> **https://youssefwanis.github.io/jemris-brainweb-phantom/**
+> **Live Interactive Physics Report:** https://youssefwanis.github.io/jemris-brainweb-phantom/
+> **Live 20-Min Interactive React Presentation (Dual-Screen Presenter View, press `P` / `→`):** https://youssefwanis.github.io/jemris-brainweb-phantom/presentation.html
 >
-> **Status:** Gates 0–7 verified at 4 mm (unit/sign, dipole physics, orientation transform, deterministic solver fixes, PSF `0–1043 Hz`, `f0`/linear shimming, and 18 vs 39 fat-voxel sensitivity); 2 mm convergence study in progress.
-> Full study log and solver fix records: [`LOG.md`](LOG.md) | [`FIXLOG.md`](FIXLOG.md) | [`commands.sh`](commands.sh)
+> **Status:** All Gates 0–8 + 2 mm convergence study complete and verified.
+> Reports & logs: [`report/FINAL_REPORT.md`](report/FINAL_REPORT.md) | [`report/UPDATED_PROPOSAL.md`](report/UPDATED_PROPOSAL.md) | [`report/PRESENTATION_20MIN.md`](report/PRESENTATION_20MIN.md) | [`LOG.md`](LOG.md) | [`FIXLOG.md`](FIXLOG.md) | [`commands.sh`](commands.sh)
 
 A reproducible Bloch-simulation and reconstruction framework for studying how **fat chemical shift** and **3D macroscopic susceptibility inhomogeneity** degrade 7 T spiral-out gradient-echo (GRE) MRI. Phantoms are built from the 1.0 mm isotropic BrainWeb discrete anatomical model, simulated with [JEMRIS](https://www.jemris.org/) (CVODE Bloch solver), and reconstructed with `python-ismrmrd-reco` / BART (`bart_jemris` inverse-NUFFT). All images are simulated, not scanner data.
 

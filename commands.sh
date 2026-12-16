@@ -62,3 +62,28 @@ for spec in \
   (cd /home/wanis/python-ismrmrd-reco && ./send_data jemris "$OUT6/$name/signals_ismrmrd.h5" "$OUT6/$name/recon.h5")
 done
 MPLCONFIGDIR=/tmp/mpl /home/wanis/study_work/.venv/bin/python /home/wanis/study_work/gate6_analyze.py
+
+# Gate 8: Benchmark against shipped paper simulation datasets (slc30 & slc90)
+mkdir -p /home/wanis/study_work/study_v2/gate8_shipped
+cd /home/wanis/python-ismrmrd-reco && for sl in 30 90; do for c in clean CS Susc70Mhz; do ./send_data jemris "example_data/simu/signals_spiralout_${c}_slc${sl}.h5" "/home/wanis/study_work/study_v2/gate8_shipped/${c}_slc${sl}.h5"; done; done
+MPLCONFIGDIR=/tmp/mpl /home/wanis/study_work/.venv/bin/python /home/wanis/study_work/gate8_benchmark.py
+
+# 2 mm Convergence Study (6,943 spins, 78 fat voxels, serial nohup jemris)
+OUT2=/home/wanis/study_work/study_v2/res2_slc90
+for spec in \
+  "ref_2mm:" \
+  "cs_2mm:--fat-ppm 3.5" \
+  "chi_f0_2mm:--chi --shim f0" \
+  "cs_chi_f0_2mm:--chi --fat-ppm 3.5 --shim f0"; do
+  name="${spec%%:*}"
+  flags="${spec#*:}"
+  MPLCONFIGDIR=/tmp/mpl /home/wanis/study_work/.venv/bin/python /home/wanis/study_work/real_phantom.py \
+    --labels /home/wanis/study_work/data/labels_std.npy --name "$name" --res 2 --slice 90 --b0 7.0 \
+    --cavity --deterministic $flags --out "$OUT2"
+  (cd "$OUT2/$name" && nohup jemris simu.xml > "/home/wanis/study_work/logs/res2_${name}.log" 2>&1)
+  (cd /home/wanis/python-ismrmrd-reco && ./send_data jemris "$OUT2/$name/signals_ismrmrd.h5" "$OUT2/$name/recon.h5")
+done
+MPLCONFIGDIR=/tmp/mpl /home/wanis/study_work/.venv/bin/python /home/wanis/study_work/res2_analyze.py
+MPLCONFIGDIR=/tmp/mpl /home/wanis/study_work/.venv/bin/python /home/wanis/study_work/gate8_benchmark.py
+/home/wanis/study_work/.venv/bin/python /home/wanis/study_work/build_html_report.py
+/home/wanis/study_work/.venv/bin/python /home/wanis/study_work/build_react_presentation.py

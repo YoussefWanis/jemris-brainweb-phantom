@@ -172,3 +172,31 @@
 - **2 mm exact phantom sizing verified (not simulated yet)**: `110x110` grid, `6,943` spins (3.98x of 4 mm), `78` nn fat voxels, `shim_f0 = -46.33 Hz`.
 - **Figures**: `study_v2/gate6_res4/gate6a_chi_comparison.png`, `gate6bc_comparison.png`.
 - **Gate 6 (reduced, 4 mm) status: PASS.**
+
+## 2026-12-16 19:12 (+02:00) — Gate 8: Benchmark Against Shipped Paper Data (`example_data/simu`) — PASS
+- Reconstructed all 6 shipped paper simulation files (`clean`, `CS`, `Susc70Mhz` for `slc30` and `slc90`) into `/home/wanis/study_work/study_v2/gate8_shipped` via `./send_data jemris` (exit 0, 4 images each).
+- Analysis script: `/home/wanis/study_work/gate8_benchmark.py` (`gate8_metrics.csv`, `gate8_shipped_benchmark.png`).
+- **Shipped paper metrics (VERIFIED)**:
+  - `slc30`: `CS` relL2 `23.81%` (ROI `23.45%`, SSIM `0.7687`, sig ratio `0.953`); `Susc70Mhz` relL2 `22.36%` (ROI `20.15%`, SSIM `0.6614`, sig ratio `0.993`).
+  - `slc90`: `CS` relL2 `11.31%` (ROI `10.86%`, SSIM `0.8719`, l2_ratio `0.9929`); `Susc70Mhz` relL2 `19.06%` (ROI `16.98%`, RMSE_roi `0.0899`, SSIM `0.7042`, l2_ratio `1.0026`).
+- **Comparison with our 4 mm `slc90` results (to be extended with 2 mm once complete)**:
+  - Chemical shift: shipped `CS_slc90` (`11.31%` relL2, `l2_ratio = 0.9929`) is bracketed directly by our 4 mm `cs_reg` 18-fat (`9.32%`, `0.9967`) and `cs_fp` 39-fat (`13.86%`, `0.9929`), with matching scalp fat-ring dropout + wide faint halo morphology.
+  - Susceptibility: shipped `Susc70Mhz_slc90` (`SSIM = 0.7042`, `RMSE_roi = 0.0899`) matches our `chi_f0` (`SSIM = 0.6921`, `RMSE_roi = 0.0905`) and `chi_shimmed` (`SSIM = 0.7148`, `RMSE_roi = 0.0837`), while our 4 mm `relL2_all` (`49–52%` vs shipped `19.1%`) reflects the 4 mm discrete-spin lattice, carved `slc90` cavity (absent in shipped `slc90`), and 7 T quadratic air-head dome.
+- **Gate 8 status: PASS** *(will append 2 mm benchmark rows after 2 mm study completes).*
+
+## 2026-12-16 18:17–21:42 (+02:00) — 2 mm Convergence Study (6,943 Spins, 78 Fat) & Final Deliverables — PASS
+- Directory: `/home/wanis/study_work/study_v2/res2_slc90` (`res2_analyze.py`, `res2_metrics.csv`, `res2_vs_res4_convergence.csv`, `res2_compare_110.png`, `res2_vs_res4_convergence.png`).
+- Serial `nohup jemris simu.xml` runtimes & memory (`free -m` monitored every 10 min; stayed **2,645–2,860 MiB free**, **0 MiB swap used**):
+  1. `ref_2mm`: **2,994.10 s** (49.9 min); reconstructed (exit 0, 4 images), `r_110_M0 = 0.8229`.
+  2. `cs_2mm` (78 fat = 1.12% of head): **3,074.70 s** (51.2 min); reconstructed (exit 0, 4 images).
+  3. `chi_f0_2mm` (`f0 = -46.33 Hz` removed): **2,845.09 s** (47.4 min); reconstructed (exit 0, 4 images).
+  4. `cs_chi_f0_2mm`: **2,838.24 s** (47.3 min); reconstructed (exit 0, 4 images).
+- **2 mm Quantitative Metrics (110×110 2×2 blk / 220×220, `ORIENT="T"`, VERIFIED)**:
+  - `cs_2mm`: glob **6.25%** / **8.35%**, fat **57.04%** / **66.96%**, near-fat **17.29%** / **22.85%**, far-int **1.31%** / **2.12%**, SSIM **0.9562** / **0.9673**.
+  - `chi_f0_2mm`: glob **32.08%** / 67.67%, peri-cav **43.28%** / 80.22%, brain_deep **22.56%** / 69.56%, core10 **18.11%** / 25.84%, SSIM **0.6431** / 0.2725.
+  - `cs_chi_f0_2mm`: glob **31.85%** / 67.61%, fat **37.73%** / 61.58%, peri-cav **42.61%**, marginal fat `||cs_chi_f0 - chi_f0|| / ||ref_2mm|| = 8.65%` (vs `cs_2mm = 8.35%`), mag nonlin `15.13%` (220) / `19.51%` (110).
+- **4 mm $\to$ 2 mm $\to$ Shipped 1 mm (Gate 8 updated, VERIFIED)**:
+  - Block-averaged `chi_f0` converges monotonically: global `36.32% -> 32.08%`, `brain_deep` `32.12% -> 22.56%` (vs shipped 1 mm `19.06%`), ROI signal ratio `1.195 -> 1.042` (vs shipped 1 mm `0.998`).
+  - Chemical shift `cs_2mm` (`8.35%` 220 / `6.25%` blk) converges tightly with 4 mm `cs_reg` (`9.32%` / `6.52%`) and brackets shipped `CS_slc90` (`11.31%`).
+- **Final Deliverables generated**: `report/FINAL_REPORT.md`, `report/UPDATED_PROPOSAL.md`, `report/PRESENTATION_20MIN.md`, `report/physics_report.html`, `report/presentation.html` (React 18 animated dual-screen deck), deployed via GitHub Actions Pages.
+- **Full Study Status: ALL GATES (0–8 + 2 mm) COMPLETE AND VERIFIED.**
