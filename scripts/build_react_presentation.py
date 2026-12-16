@@ -171,7 +171,7 @@ SLIDES = [
     },
 ]
 
-HTML = f"""<!DOCTYPE html>
+HTML = rf"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -179,6 +179,8 @@ HTML = f"""<!DOCTYPE html>
 <title>7 T Spiral-Out MRI Off-Resonance Physics — Interactive Presentation</title>
 <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
 <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <style>
   :root {{
     --bg: #080c12;
@@ -292,6 +294,12 @@ HTML = f"""<!DOCTYPE html>
   table.mini th, table.mini td {{ border:1px solid var(--border); padding:6px 8px; text-align:right; }}
   table.mini th {{ background:#1a2535; color:#cfe3ff; }}
   table.mini td:first-child, table.mini th:first-child {{ text-align:left; }}
+  .eq-box {{
+    background:#0a1019; padding:10px 14px; border-left:3px solid var(--blue); border-radius:0 8px 8px 0;
+    margin:10px 0; overflow-x:auto; color:#f1f5f9;
+  }}
+  .katex {{ font-size: 1.05em; }}
+  .katex-display {{ margin: 0.35em 0 !important; }}
   @media (max-width: 900px) {{
     .grid-2, .grid-2.eq, .kpi-row, .pres-main {{ grid-template-columns:1fr; }}
     .content {{ padding:14px 16px; }}
@@ -303,6 +311,17 @@ HTML = f"""<!DOCTYPE html>
 <script>
 const {{ useState, useEffect, useRef }} = React;
 const e = React.createElement;
+
+function Tex({{ tex, display=false, style={{}} }}) {{
+  const html = (window.katex && window.katex.renderToString)
+    ? window.katex.renderToString(tex, {{ displayMode: display, throwOnError: false }})
+    : tex;
+  return e(display ? "div" : "span", {{
+    className: display ? "eq-box" : "",
+    style,
+    dangerouslySetInnerHTML: {{ __html: html }}
+  }});
+}}
 
 const IMGS = {json.dumps(IMGS)};
 const SLIDES = {json.dumps(SLIDES)};
@@ -477,13 +496,11 @@ function SlideBody({{ slide }}) {{
       ),
       e("div", {{ className:"card" }},
         e("h3", {{ style:{{ marginTop:0, color:"#93c5fd" }} }}, "Radial Phase Accumulation"),
-        e("p", {{ style:{{ fontFamily:"Georgia,serif", background:"#0a1019", padding:"10px 12px", borderLeft:"3px solid var(--blue)", borderRadius:"0 8px 8px 0" }} }},
-          "S(k(t)) = ∬ ρ(r) · exp(−i 2π k(t)·r) · exp(−i 2π Δf·(TE+t)) · exp(−(TE+t)/T2*) dr"
-        ),
+        e(Tex, {{ display:true, tex: String.raw`S\!\left(\mathbf{{k}}(t)\right) = \iint \rho(\mathbf{{r}})\, e^{{-i 2\pi \mathbf{{k}}(t)\cdot\mathbf{{r}}}}\, e^{{-i 2\pi \Delta f(\mathbf{{r}})(T_E + t)}}\, e^{{-(T_E + t)/T_2^*(\mathbf{{r}})}}\, d\mathbf{{r}}` }}),
+        e(Tex, {{ display:true, tex: String.raw`Q = |\Delta f|\, T_{{\text{{read}}}}, \qquad T_{{\text{{read}}}} = 9.878\ \text{{ms}}` }}),
         e("ul", {{ className:"phys-list", style:{{ marginTop:12 }} }},
-          e("li", null, e("strong", null, "Cartesian vs Spiral: "), "Cartesian shifts along readout; spiral-out maps Δf into isotropic radial blurring & concentric rings."),
-          e("li", null, e("strong", null, "Dimensionless cycle count: "), "Q = |Δf| × 9.878 ms governs blur severity."),
-          e("li", null, e("strong", null, "Live prediction: "), `At ${{simDf}} Hz (Q = ${{Q.toFixed(2)}}), predicted PSF width ≈ ${{estFwhm.toFixed(1)}} mm (${{Q >= 0.85 ? "ring-like" : "single-peaked"}}).`)
+          e("li", null, e("strong", null, "Cartesian vs Spiral: "), "Cartesian shifts along readout; spiral-out maps ", e(Tex, {{ tex: String.raw`\Delta f` }}), " into isotropic radial blurring & concentric rings."),
+          e("li", null, e("strong", null, "Live prediction: "), "At ", e(Tex, {{ tex: String.raw`\Delta f = ${{simDf}}\ \text{{Hz}}` }}), " (", e(Tex, {{ tex: String.raw`Q = ${{Q.toFixed(2)}}` }}), "), predicted ", e(Tex, {{ tex: String.raw`\text{{FWHM}} \approx ${{estFwhm.toFixed(1)}}\ \text{{mm}}` }}), ` (${{Q >= 0.85 ? "ring-like" : "single-peaked"}}).`)
         )
       )
     );
@@ -493,9 +510,10 @@ function SlideBody({{ slide }}) {{
     return e("div", {{ className:"grid-2 eq" }},
       e("div", {{ className:"card" }},
         e(DipoleCanvas),
-        e("ul", {{ className:"phys-list", style:{{ marginTop:12, fontSize:"0.9rem" }} }},
-          e("li", null, "Sphere physics check (R=12 mm, Δχ=−9.4 ppm): interior mean = 0.000 Hz, exterior error 0.32–2.80%."),
-          e("li", null, "Non-spherical head creates a −50.6 Hz bulk brain f0 shift + 2nd-order quadratic dome + localized sinus dipole.")
+        e(Tex, {{ display:true, tex: String.raw`\Delta f_\chi(\mathbf{{r}}) = \gamma B_0\, \mathcal{{F}}^{{-1}}\!\left[\left(\tfrac{{1}}{{3}} - \frac{{k_z^2}}{{k^2}}\right)\mathcal{{F}}(\chi)\right]` }}),
+        e("ul", {{ className:"phys-list", style:{{ marginTop:8, fontSize:"0.9rem" }} }},
+          e("li", null, "Sphere check (", e(Tex, {{ tex: String.raw`R=12\ \text{{mm}},\ \Delta\chi=-9.4\ \text{{ppm}}` }}), "): interior ", e(Tex, {{ tex: String.raw`0.000\ \text{{Hz}}` }}), ", exterior ", e(Tex, {{ tex: String.raw`\pm(2/3,\,-1/3)\Delta\chi(R/r)^3` }}), " verified to 0.32–2.80%."),
+          e("li", null, "Non-spherical head creates ", e(Tex, {{ tex: String.raw`f_0 = -50.6\ \text{{Hz}}` }}), " bulk shift + 2nd-order quadratic dome + localized sinus dipole.")
         )
       ),
       e("div", {{ className:"fig-box" }}, e("img", {{ src: IMGS[slide.img], alt:"Phantom & field map" }}))
@@ -505,17 +523,19 @@ function SlideBody({{ slide }}) {{
   if (slide.kind === "solver_fixes") {{
     return e("div", {{ className:"grid-2 eq" }},
       e("div", {{ className:"card" }},
-        e("h3", {{ style:{{ marginTop:0, color:"#f59e0b" }} }}, "Catch #1: Stochastic Cauchy R2' RNG"),
-        e("p", {{ style:{{ fontSize:"0.92rem", color:"var(--muted)" }} }}, "Sample.cpp:332-346 + Sample.h:424: clock()-seeded Cauchy kicks tan(π(u−0.5))(R2*−R2) + 1% jitter at 1 spin/voxel."),
-        e(Bar, {{ label:"Default (R2≠R2*, PR=1%)", val:87.9, color:"#f87171" }}),
-        e(Bar, {{ label:"PR=0 only (Cauchy R2' still active)", val:62.0, color:"#f59e0b" }}),
-        e(Bar, {{ label:"Deterministic GRE (R2=R2*=1/T2*, PR=0)", val:0.0, color:"#34d399" }}),
-        e("p", {{ style:{{ fontSize:"0.86rem", color:"#6ee7b7", marginTop:10 }} }}, "Full-brain far-from-fat cs−ref dropped from 33.94% → 2.02%.")
+        e("h3", {{ style:{{ marginTop:0, color:"#f59e0b" }} }}, "Catch #1: Stochastic Cauchy ", e(Tex, {{ tex: String.raw`R_2'` }}), " RNG"),
+        e(Tex, {{ display:true, tex: String.raw`\Delta\omega_{{\text{{rand}}}} = \tan\!\bigl(\pi(u - \tfrac{{1}}{{2}})\bigr)\,(R_2^* - R_2)` }}),
+        e("p", {{ style:{{ fontSize:"0.86rem", color:"var(--muted)", margin:"4px 0 8px" }} }}, "Sample.cpp:332-346 + Sample.h:424 (clock()-seeded Cauchy kick + 1% jitter at 1 spin/voxel):"),
+        e(Bar, {{ label:"Default (R2 ≠ R2*, PR = 1%)", val:87.9, color:"#f87171" }}),
+        e(Bar, {{ label:"PR = 0 only (Cauchy R2' still active)", val:62.0, color:"#f59e0b" }}),
+        e(Bar, {{ label:"Deterministic GRE (R2 = R2* = 1/T2*, PR = 0)", val:0.0, color:"#34d399" }}),
+        e("p", {{ style:{{ fontSize:"0.86rem", color:"#6ee7b7", marginTop:8 }} }}, "Full-brain far-from-fat cs−ref dropped from 33.94% → 2.02%.")
       ),
       e("div", {{ className:"card" }},
-        e("h3", {{ style:{{ marginTop:0, color:"#f59e0b" }} }}, "Catch #2: Exact Δf = 0.0 Hz Singularity"),
-        e("p", {{ style:{{ fontSize:"0.92rem", color:"var(--muted)" }} }}, "Bloch_CV_Model.cpp:159 divides dφ/dt by max(Mxy, ATOL1); 0.1 Hz floor (Q=0.001 cyc) restores exact Ernst signal:"),
-        e("table", {{ className:"mini", style:{{ marginTop:8 }} }},
+        e("h3", {{ style:{{ marginTop:0, color:"#f59e0b" }} }}, "Catch #2: Exact ", e(Tex, {{ tex: String.raw`\Delta f = 0.0\ \text{{Hz}}` }}), " Singularity"),
+        e(Tex, {{ display:true, tex: String.raw`\dot{{\phi}} = \frac{{\cos\phi\,\dot{{M}}_y - \sin\phi\,\dot{{M}}_x}}{{\max(M_{{xy}},\,\text{{ATOL1}})}}` }}),
+        e("p", {{ style:{{ fontSize:"0.85rem", color:"var(--muted)", margin:"4px 0 6px" }} }}, "Bloch_CV_Model.cpp:159: ", e(Tex, {{ tex: String.raw`0.1\ \text{{Hz}}` }}), " floor (", e(Tex, {{ tex: String.raw`Q=0.001` }}), ") restores exact Ernst signal:"),
+        e("table", {{ className:"mini", style:{{ marginTop:6 }} }},
           e("thead", null, e("tr", null, e("th", null, "Tissue"), e("th", null, "Ernst"), e("th", null, "df=0.0 Hz"), e("th", null, "df=0.1 Hz"))),
           e("tbody", null,
             [["GM","0.1212","−29.3%"," +0.01%"],["WM","0.1025","−37.5%"," +0.00%"],["Fat","0.1216","−33.5%"," −0.00%"],["Skin","0.0932","−44.8%"," +0.01%"],["CSF","0.1608","−7.8%"," +0.49%"]].map((r,i) =>
@@ -569,9 +589,15 @@ function SlideBody({{ slide }}) {{
   }}
 
   if (slide.kind === "figure_split") {{
+    const eqMap = {{
+      6: String.raw`\text{{FWHM}} \approx 5.75\, Q\ \text{{mm}}\quad (Q \ge 1), \qquad Q_{{\text{{ring}}}} \in (0.49,\, 0.99)`,
+      8: String.raw`\Delta f_\chi(x,y) \approx \underbrace{{f_0}}_{{\text{{0th}}}} + \underbrace{{g_x x + g_y y}}_{{\text{{1st (linear)}}}} + \underbrace{{c_2(x^2+y^2) + \Delta f_{{\text{{sinus}}}} }}_{{\ge\text{{2nd order (unshimmable)}}}}`,
+      9: String.raw`\frac{{\|\Delta I_{{39}}\|_2}}{{\|\Delta I_{{18}}\|_2}} = \frac{{13.86\%}}{{9.32\%}} = 1.49 \approx \sqrt{{\frac{{39}}{{18}}}} = 1.47`,
+    }};
     return e("div", {{ className:"grid-2" }},
       e("div", {{ className:"fig-box" }}, e("img", {{ src: IMGS[slide.img], alt:slide.title }})),
       e("div", {{ className:"card" }},
+        eqMap[slide.id] && e(Tex, {{ display:true, tex: eqMap[slide.id] }}),
         e("ul", {{ className:"phys-list" }}, slide.bullets.map((b, i) => e("li", {{ key:i, style:{{ animationDelay:`${{i*0.08}}s` }} }}, b)))
       )
     );
