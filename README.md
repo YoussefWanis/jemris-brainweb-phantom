@@ -1,9 +1,8 @@
 # Chemical shift and susceptibility effects in 7 T spiral MRI (JEMRIS + BrainWeb)
 
-> **Status: work in progress.** The pipeline runs end to end for the baseline case.
-> The off-resonance cases (chemical shift, susceptibility) are still being simulated,
-> and the off-resonance unit and sign convention have not been validated yet.
-> Treat any results here as provisional.
+> **Status: Gates 0–7 verified at 4 mm; 2 mm convergence study in progress.**
+> Full physics report with embedded illustrations: [`report/physics_report.html`](report/physics_report.html).
+> Verification journal and solver fix records: [`LOG.md`](LOG.md), [`FIXLOG.md`](FIXLOG.md), [`commands.sh`](commands.sh).
 
 
 A simulation framework for studying how two off-resonance sources degrade spiral-out

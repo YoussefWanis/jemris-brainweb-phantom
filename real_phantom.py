@@ -50,7 +50,7 @@ SIMU_XML = """<?xml version="1.0" encoding="utf-8"?>
    <sample name="phantom" uri="sample.h5"/>
    <RXcoilarray uri="uniform.xml"/>
    <TXcoilarray uri="uniform.xml"/>
-   <parameter ConcomitantFields="0" EvolutionPrefix="evol" EvolutionSteps="0" RandomNoise="0"/>
+   <parameter ConcomitantFields="0" EvolutionPrefix="evol" EvolutionSteps="0" RandomNoise="0"{extra_params}/>
    <sequence name="spiral" uri="seq.xml"/>
    <model name="Bloch" type="CVODE"/>
 </simulate>
@@ -64,7 +64,11 @@ def load_labels(path):
         lab = np.load(path)
     else:
         import nibabel as nib                       # reads .nii(.gz) and .mnc
-        lab = np.asarray(nib.load(str(path)).dataobj)
+        from nibabel.orientations import io_orientation, apply_orientation
+        img = nib.load(str(path))
+        lab = np.squeeze(np.asarray(img.dataobj))
+        # reorient to x = left->right, y = posterior->anterior, z = inferior->superior
+        lab = apply_orientation(lab, io_orientation(img.affine))
     lab = np.rint(np.squeeze(lab)).astype(int)
     if lab.ndim != 3:
         raise SystemExit(f"Expected a 3D label volume, got shape {lab.shape}")
@@ -120,12 +124,32 @@ def fit2d(a, n):
     return out
 
 
-def build(lab1mm, res, slice_mm, b0, fat_ppm, chi_on, cavity):
+BRAIN_LABELS = (1, 2, 3, 8)    # CSF, GM, WM, glial (brain parenchyma + CSF mask for f0 / linear shimming)
+
+
+def build(lab1mm, res, slice_mm, b0, fat_ppm, chi_on, cavity,
+          deterministic=False, fat_preserve=False, fat_frac_thresh=0.25,
+          shim="none", df_floor_hz=0.1):
     if FOV_MM % res:
         raise SystemExit(f"--res must divide {FOV_MM:g} mm (try 1, 2, 4, 5, 10)")
-    lab = lab1mm[::res, ::res, ::res]                         # nearest-neighbour downsampling
+    lab = lab1mm[::res, ::res, ::res].copy()                  # nearest-neighbour downsampling
     zi = slice_mm // res
-    info = {}
+    if fat_preserve and res > 1:
+        nx_b = lab1mm.shape[0] // res
+        ny_b = lab1mm.shape[1] // res
+        sl1 = lab1mm[:nx_b * res, :ny_b * res, slice_mm]
+        fat_frac = (sl1.reshape(nx_b, res, ny_b, res) == FAT_LABEL).mean(axis=(1, 3))
+        # Replace stale z=zi*res fat labels with exact z=slice_mm nearest-neighbour non-fat labels,
+        # then set strictly the voxels with >=25% 1mm fat fraction to FAT_LABEL (39 voxels at res=4, slc=90).
+        sl_nn_exact = lab1mm[:nx_b * res:res, :ny_b * res:res, slice_mm]
+        cur = lab[:nx_b, :ny_b, zi]
+        stale_fat = (cur == FAT_LABEL) & (fat_frac < fat_frac_thresh)
+        # Fallback for any stale fat voxel whose exact slice_mm nn is still fat -> skin (6)
+        repl = np.where(sl_nn_exact == FAT_LABEL, 6, sl_nn_exact)
+        cur[stale_fat] = repl[stale_fat]
+        cur[fat_frac >= fat_frac_thresh] = FAT_LABEL
+        lab[:nx_b, :ny_b, zi] = cur
+    info = {"deterministic": deterministic, "fat_preserve": fat_preserve, "shim": shim}
     if cavity:
         lab, c = add_cavity(lab, res, zi, depth_mm=14, radii_mm=(9, 7, 12))
         info["cavity_centre_vox"] = c
@@ -134,14 +158,37 @@ def build(lab1mm, res, slice_mm, b0, fat_ppm, chi_on, cavity):
     M0, T1, T2, T2s = (lut[j][sl] for j in (1, 2, 3, 4))
     dw = np.zeros(sl.shape)
     if chi_on:
-        dw += susceptibility_field_hz(lab, res, b0)[:, :, zi]
+        dw_chi = susceptibility_field_hz(lab, res, b0)[:, :, zi]
+        brain_mask = np.isin(sl, BRAIN_LABELS)
+        if shim == "f0":
+            f0_med = float(np.median(dw_chi[brain_mask]))
+            dw_chi = dw_chi - f0_med
+            info["shim_f0_hz"] = f0_med
+        elif shim == "linear":
+            X, Y = np.meshgrid(np.arange(sl.shape[0]), np.arange(sl.shape[1]), indexing="ij")
+            A = np.column_stack([np.ones(brain_mask.sum()), X[brain_mask], Y[brain_mask]])
+            coef, _, _, _ = np.linalg.lstsq(A, dw_chi[brain_mask], rcond=None)
+            plane = coef[0] + coef[1] * X + coef[2] * Y
+            dw_chi = dw_chi - plane
+            info["shim_linear_coef"] = [float(x) for x in coef]
+        elif shim != "none":
+            raise SystemExit(f"Unknown --shim mode: {shim}")
+        dw += dw_chi
     dw[sl == FAT_LABEL] += -fat_ppm * GAMMA * b0              # fat is BELOW water in frequency
+    if deterministic and df_floor_hz > 0:
+        # Avoid JEMRIS Bloch_CV_Model exact-df=0 cylindrical singularity (|df|<0.1 Hz -> +0.1 Hz)
+        near_zero = (M0 > 0) & (np.abs(dw) < df_floor_hz)
+        dw[near_zero] = df_floor_hz
+        info["df_floor_hz"] = float(df_floor_hz)
+        info["df_floor_applied_count"] = int(near_zero.sum())
     dw[M0 == 0] = 0.0
     n = int(FOV_MM // res)
-    data = np.stack([M0, 1 / T1, 1 / T2, 1 / T2s, dw * HZ2RADS], axis=-1)
+    r2_eff = (1 / T2s) if deterministic else (1 / T2)
+    data = np.stack([M0, 1 / T1, r2_eff, 1 / T2s, dw * HZ2RADS], axis=-1)
     data = fit2d(data, n)
     lab_img = fit2d(sl, n)
     info.update(n=n, spins=int((data[..., 0] > 0).sum()),
+                fat_voxels=int((lab_img == FAT_LABEL).sum()),
                 dB_hz_range=(float(dw[M0 > 0].min()), float(dw[M0 > 0].max())))
     return data, lab_img, info
 
@@ -169,10 +216,15 @@ def preview(path, data, lab_img):
 
 
 # ------------------------------------------------------------------ running
-def run_jemris(case):
+def write_simu_files(case, deterministic=False):
     shutil.copy(SEQ, case / "seq.xml")
     shutil.copy(COIL, case / "uniform.xml")
-    (case / "simu.xml").write_text(SIMU_XML)
+    extra = ' PositionRandomness="0"' if deterministic else ""
+    (case / "simu.xml").write_text(SIMU_XML.format(extra_params=extra))
+
+
+def run_jemris(case, deterministic=False):
+    write_simu_files(case, deterministic=deterministic)
     subprocess.run(["jemris", "simu.xml"], cwd=case, check=True)
 
 
@@ -206,22 +258,30 @@ def main():
     p.add_argument("--chi", action="store_true", help="include susceptibility-induced field")
     p.add_argument("--cavity", action="store_true", help="carve an air cavity (geometry only unless --chi)")
     p.add_argument("--out", default=str(HOME / "study_work/study_real"))
+    p.add_argument("--deterministic", action="store_true",
+                   help="deterministic GRE T2* (R2=R2S=1/T2*, PositionRandomness=0, 0.1 Hz CVODE floor)")
+    p.add_argument("--fat-preserve", action="store_true",
+                   help="preserve fat label in coarse voxels with >=25%% 1mm fat fraction")
+    p.add_argument("--shim", choices=["none", "f0", "linear"], default="none",
+                   help="remove brain-mask median (f0) or best-fit linear plane (linear) from chi field")
     p.add_argument("--run", action="store_true", help="run jemris")
     p.add_argument("--recon", action="store_true", help="reconstruct signals_ismrmrd.h5")
     a = p.parse_args()
 
     lab = load_labels(a.labels)
-    data, lab_img, info = build(lab, a.res, a.slice, a.b0, a.fat_ppm, a.chi, a.cavity)
+    data, lab_img, info = build(lab, a.res, a.slice, a.b0, a.fat_ppm, a.chi, a.cavity,
+                                deterministic=a.deterministic, fat_preserve=a.fat_preserve, shim=a.shim)
     case = pathlib.Path(a.out) / a.name
     case.mkdir(parents=True, exist_ok=True)
     write_sample(case / "sample.h5", data, a.res)
+    write_simu_files(case, deterministic=a.deterministic)
     preview(case / "phantom.png", data, lab_img)
     (case / "params.json").write_text(json.dumps({**vars(a), **info}, indent=1, default=str))
-    print(f"{a.name}: {info['n']}x{info['n']} grid, {info['spins']} spins, "
+    print(f"{a.name}: {info['n']}x{info['n']} grid, {info['spins']} spins, {info['fat_voxels']} fat, "
           f"off-resonance {info['dB_hz_range'][0]:.0f}..{info['dB_hz_range'][1]:.0f} Hz")
     print("preview:", case / "phantom.png")
     if a.run:
-        run_jemris(case)
+        run_jemris(case, deterministic=a.deterministic)
     if a.recon:
         recon(case)
 
